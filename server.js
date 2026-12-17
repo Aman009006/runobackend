@@ -2054,6 +2054,31 @@ app.get("/api/moysklad/products", async (req, res) => {
   }
 });
 
+const STOCK_BRANCHES = [
+  { id: "bishkek", name: "Бишкек", storeId: "40b43662-2117-11f1-0a80-1cb200302c3c" },
+  { id: "dordoy", name: "Дордой", storeId: "e3ad8375-365d-11f1-0a80-1d7d001ff7f1" },
+  { id: "osh", name: "Ош", storeId: "439b3976-874d-11f1-0a80-178e000c7b7e" },
+];
+
+app.get("/api/moysklad/products/all-branches", async (req, res) => {
+  const branches = [];
+
+  for (const { id, name, storeId } of STOCK_BRANCHES) {
+    try {
+      const cached = productsCache.get(storeId);
+      const fresh = cached && Date.now() - cached.timestamp < PRODUCTS_CACHE_TTL;
+      const data = fresh ? cached.data : await refreshProductsCache(storeId);
+
+      branches.push({ id, name, data });
+    } catch (error) {
+      console.error(`Ошибка остатков ${name}:`, error);
+      branches.push({ id, name, error: error.message });
+    }
+  }
+
+  res.json({ success: true, branches });
+});
+
 app.post("/api/moysklad/products/refresh", async (req, res) => {
   const branch = getCurrentBranch();
   const storeId = branch.storeId;
